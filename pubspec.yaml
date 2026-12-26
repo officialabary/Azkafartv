@@ -13,7 +13,7 @@ dependencies:
   video_player: ^2.9.5
   shared_preferences: ^2.2.2
   webview_flutter: ^4.10.0
-  file_picker: ^8.1.2
+  file_picker: ^8.3.7
   image_picker: ^1.1.2
 
 dev_dependencies:
