@@ -10,7 +10,10 @@ workflows:
       java: 17
     scripts:
       - name: Get packages
-        script: flutter pub get
+        script: |
+          rm -f pubspec.lock
+          flutter pub upgrade
+          flutter pub get
       - name: Generate App Icon
         script: dart run flutter_launcher_icons
       - name: Build APK
