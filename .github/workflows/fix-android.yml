@@ -1,1 +1,20 @@
-
+name: Fix Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create . --platforms=android
+      - run: |
+          git config user.name "bot"
+          git config user.email "bot@bot.com"
+          git add android
+          git commit -m "add android folder" || echo "no changes"
+          git push
