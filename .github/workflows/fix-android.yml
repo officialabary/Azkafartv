@@ -1,4 +1,6 @@
 name: Fix Android
+permissions:
+  contents: write
 on:
   workflow_dispatch:
   push:
