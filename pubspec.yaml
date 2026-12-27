@@ -25,10 +25,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/icon.png.jpg
+    - assets/icon.png
 
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/icon.png.jpg"
+  image_path: "assets/icon.png
   min_sdk_android: 21
