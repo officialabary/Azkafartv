@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.gatau"
+    namespace = "com.example.aplikasi_nonton_video"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.gatau"
+        applicationId = "com.example.aplikasi_nonton_video"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
