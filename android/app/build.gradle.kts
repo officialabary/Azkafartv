@@ -25,6 +25,12 @@ android {
         checkReleaseBuilds = false
     }
 
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     defaultConfig {
         applicationId = "com.example.aplikasi_nonton_video"
         minSdk = flutter.minSdkVersion
