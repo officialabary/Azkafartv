@@ -1,25 +1,28 @@
-name: azkafartv
-description: "AzkafarTV - Nonton Drama Short"
+name: aplikasi_nonton_video
+description: "A new Flutter project."
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.5.0
+  sdk: ^3.8.1
 
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  webview_flutter: ^4.13.0
   video_player: ^2.9.5
-  shared_preferences: ^2.2.2
-  webview_flutter: ^4.10.0
-  file_picker: ^13.6.3
+  url_launcher: ^1.0.0
+  share_plus: ^10.0.0
+  shared_preferences: ^2.2.3
   image_picker: ^1.1.2
+  file_picker: ^8.1.2
+  path_provider: ^2.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
+  flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.3
 
 flutter:
@@ -27,8 +30,7 @@ flutter:
   assets:
     - assets/icon.png
 
-flutter_launcher_icons:
+flutter_icons:
   android: true
   ios: true
-  image_path: "assets/icon.png
-  min_sdk_android: 21
+  image_path: "assets/icon.png"
