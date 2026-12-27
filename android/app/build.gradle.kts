@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.example.azkafartv"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.azkafartv"
         minSdk = 21
-        targetSdk = 36
+        targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
