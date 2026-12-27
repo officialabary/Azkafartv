@@ -13,6 +13,7 @@ dependencies:
   webview_flutter: ^4.13.0
   video_player: ^2.9.5
   shared_preferences: ^2.2.3
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
@@ -24,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon.png
+    - assets/bg.jpg
 
 flutter_icons:
   android: true
