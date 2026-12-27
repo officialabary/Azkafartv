@@ -3,8 +3,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:io';
 
 const String kAdminEmail = 'officialabary@gmail.com';
 
@@ -14,26 +17,26 @@ void main() async {
 }
 
 class VideoModel {
-  String id; String title; String thumbnail; String videoUrl; String category; String episode;
-  VideoModel({required this.id, required this.title, required this.thumbnail, required this.videoUrl, required this.category, this.episode = ''});
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'thumbnail': thumbnail, 'videoUrl': videoUrl, 'category': category, 'episode': episode};
-  factory VideoModel.fromJson(Map<String, dynamic> j) => VideoModel(id: j['id'] ?? '', title: j['title'] ?? '', thumbnail: j['thumbnail'] ?? '', videoUrl: j['videoUrl'] ?? '', category: j['category'] ?? 'Drama 1', episode: j['episode'] ?? '');
+  String id; String title; String thumbnail; String videoUrl; String category; String episode; int durationSec;
+  VideoModel({required this.id, required this.title, required this.thumbnail, required this.videoUrl, required this.category, this.episode = '', this.durationSec = 0});
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'thumbnail': thumbnail, 'videoUrl': videoUrl, 'category': category, 'episode': episode, 'durationSec': durationSec};
+  factory VideoModel.fromJson(Map<String, dynamic> j) => VideoModel(id: j['id'] ?? '', title: j['title'] ?? '', thumbnail: j['thumbnail'] ?? '', videoUrl: j['videoUrl'] ?? '', category: j['category'] ?? 'Drama 1', episode: j['episode'] ?? '', durationSec: j['durationSec'] ?? 0);
+  String get durationText {
+    final m = durationSec ~/ 60;
+    final s = durationSec % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'AzkaFar TV',
-      theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: Colors.black),
-      home: const ViewerHomePage(),
-    );
+    return MaterialApp(debugShowCheckedModeBanner: false, title: 'AzkaFar TV', theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: Colors.black), home: const ViewerHomePage());
   }
 }
 
-// ================= PENONTON - KAYAK TIKTOK =================
+// ================= PENONTON =================
 class ViewerHomePage extends StatefulWidget {
   const ViewerHomePage({super.key});
   @override
@@ -54,13 +57,19 @@ class _ViewerHomePageState extends State<ViewerHomePage> {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('videos');
     if (raw == null) {
-      videos = List.generate(16, (i) => VideoModel(id: '${i + 1}', title: 'DI HINA MANTAN DI BALAS TAKDIR', thumbnail: 'https://picsum.photos/600/900?${i + 1}', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', category: 'DI HINA MANTAN DI BALAS TAKDIR', episode: 'Ep ${i + 1}'));
+      videos = List.generate(3, (i) => VideoModel(id: '${i + 1}', title: 'DI HINA MANTAN DI BALAS TAKDIR', thumbnail: 'https://picsum.photos/600/900?${i + 1}', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', category: 'DI HINA MANTAN DI BALAS TAKDIR', episode: 'Ep ${i + 1}', durationSec: 120));
       await prefs.setString('videos', jsonEncode(videos.map((e) => e.toJson()).toList()));
     } else {
       final list = jsonDecode(raw) as List;
       videos = list.map((e) => VideoModel.fromJson(e)).toList();
     }
     setState(() {});
+  }
+
+  Widget _thumb(VideoModel v) {
+    if (v.thumbnail.startsWith('http')) return Image.network(v.thumbnail, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.movie));
+    if (v.thumbnail.startsWith('/')) return Image.file(File(v.thumbnail), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.movie));
+    return const Icon(Icons.movie);
   }
 
   void _showEpisodes() {
@@ -82,7 +91,6 @@ class _ViewerHomePageState extends State<ViewerHomePage> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Column(children: [
-        // HEADER
         SafeArea(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: Row(children: [
           const Text('▶ AZKAFAR', style: TextStyle(color: Colors.lightBlueAccent, fontSize: 22, fontWeight: FontWeight.bold)),
           const Text('.TV', style: TextStyle(color: Colors.pink, fontSize: 22, fontWeight: FontWeight.bold)),
@@ -91,22 +99,20 @@ class _ViewerHomePageState extends State<ViewerHomePage> {
           const SizedBox(width: 8),
           Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Colors.purple, Colors.pink]), borderRadius: BorderRadius.circular(20)), child: const Text('✓ SERBA\nGRATIS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
         ]))),
-        // VIDEO AREA - SWIPE ATAS BAWAH
         Expanded(child: GestureDetector(
           onVerticalDragEnd: (d) {
-            if (d.primaryVelocity! < 0 && current < videos.length - 1) { setState(() => current++); }
-            if (d.primaryVelocity! > 0 && current > 0) { setState(() => current--); }
+            if (d.primaryVelocity! < 0 && current < videos.length - 1) setState(() => current++);
+            if (d.primaryVelocity! > 0 && current > 0) setState(() => current--);
           },
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => VideoPlayerPage(video: v))),
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), image: DecorationImage(image: NetworkImage(v.thumbnail), fit: BoxFit.cover)),
-            child: Stack(children: [
-              // Tombol Play tengah
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
+            child: ClipRRect(borderRadius: BorderRadius.circular(20), child: Stack(children: [
+              Positioned.fill(child: _thumb(v)),
               const Center(child: CircleAvatar(radius: 42, backgroundColor: Colors.white70, child: Icon(Icons.play_arrow, size: 50, color: Colors.black))),
-              // Aksi kanan
               Positioned(right: 10, bottom: 110, child: Column(children: [
-                GestureDetector(onTap: () => setState(() { followed.contains(v.id) ? followed.remove(v.id) : followed.add(v.id); }), child: Column(children: [CircleAvatar(radius: 26, backgroundImage: NetworkImage(v.thumbnail)), Container(margin: const EdgeInsets.only(top: 2), decoration: BoxDecoration(color: followed.contains(v.id) ? Colors.green : Colors.red, shape: BoxShape.circle), child: Icon(followed.contains(v.id) ? Icons.check : Icons.add, size: 16)), const Text('Follow', style: TextStyle(fontSize: 11))])),
+                GestureDetector(onTap: () => setState(() { followed.contains(v.id) ? followed.remove(v.id) : followed.add(v.id); }), child: Column(children: [CircleAvatar(radius: 26, backgroundColor: Colors.grey), Container(margin: const EdgeInsets.only(top: 2), decoration: BoxDecoration(color: followed.contains(v.id) ? Colors.green : Colors.red, shape: BoxShape.circle), child: Icon(followed.contains(v.id) ? Icons.check : Icons.add, size: 16)), const Text('Follow', style: TextStyle(fontSize: 11))])),
                 const SizedBox(height: 14),
                 GestureDetector(onTap: () => setState(() { liked.contains(v.id) ? liked.remove(v.id) : liked.add(v.id); }), child: Column(children: [Icon(Icons.favorite, size: 38, color: liked.contains(v.id) ? Colors.red : Colors.white), const Text('2.423', style: TextStyle(fontWeight: FontWeight.bold))])),
                 const SizedBox(height: 12),
@@ -116,18 +122,16 @@ class _ViewerHomePageState extends State<ViewerHomePage> {
                 const SizedBox(height: 12),
                 const Column(children: [Icon(Icons.share, size: 34), Text('43', style: TextStyle(fontWeight: FontWeight.bold))]),
               ])),
-              // Judul bawah
               Positioned(left: 12, right: 70, bottom: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('@azkafar.tv', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Text('${v.title} - ${v.episode} 🔥 #dramashort #fyp', maxLines: 2, style: const TextStyle(fontSize: 14)),
+                Text('${v.title} - ${v.episode} • ${v.durationText} 🔥 #dramashort #fyp', maxLines: 2, style: const TextStyle(fontSize: 14)),
                 const SizedBox(height: 8),
                 GestureDetector(onTap: _showEpisodes, child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)), child: Text('🎬 Lagi muter: ${v.episode} • ${videos.length} Episode • ⚙️ Kualitas', style: const TextStyle(fontSize: 12)))),
               ])),
-            ]),
+            ])),
           ),
         )),
         const SizedBox(height: 8),
-        // BOTTOM NAV
         Container(color: const Color(0xFF1A0B2E), padding: const EdgeInsets.symmetric(vertical: 8), child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
           _navItem('🏠', 'Beranda', 0, () {}),
           _navItem('▶️', 'YouTube', 1, () => launchUrl(Uri.parse('https://youtube.com/@azkafar.tv'))),
@@ -169,23 +173,20 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Login Admin')),
-      body: Padding(padding: const EdgeInsets.all(24), child: Column(children: [
-        ClipRRect(borderRadius: BorderRadius.circular(20), child: Image.asset('assets/icon.png', width: 100, height: 100)),
-        const SizedBox(height: 16),
-        const Text('Khusus Admin', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 24),
-        TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder(), prefixIcon: Icon(Icons.email))),
-        const SizedBox(height: 16),
-        TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder(), prefixIcon: Icon(Icons.lock))),
-        Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage())), child: const Text('Lupa Password?'))),
-        const SizedBox(height: 8),
-        SizedBox(width: double.infinity, height: 48, child: ElevatedButton(onPressed: _login, child: const Text('Login Admin'))),
-        const SizedBox(height: 12),
-        const Text('Email admin: officialabary@gmail.com\nPassword awal: admin123', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
-      ])),
-    );
+    return Scaffold(appBar: AppBar(title: const Text('Login Admin')), body: Padding(padding: const EdgeInsets.all(24), child: Column(children: [
+      ClipRRect(borderRadius: BorderRadius.circular(20), child: Image.asset('assets/icon.png', width: 100, height: 100)),
+      const SizedBox(height: 16),
+      const Text('Khusus Admin', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 24),
+      TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder(), prefixIcon: Icon(Icons.email))),
+      const SizedBox(height: 16),
+      TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder(), prefixIcon: Icon(Icons.lock))),
+      Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage())), child: const Text('Lupa Password?'))),
+      const SizedBox(height: 8),
+      SizedBox(width: double.infinity, height: 48, child: ElevatedButton(onPressed: _login, child: const Text('Login Admin'))),
+      const SizedBox(height: 12),
+      const Text('Email admin: officialabary@gmail.com\nPassword awal: admin123', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+    ])));
   }
 }
 
@@ -226,14 +227,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Lupa Password')),
-      body: Padding(padding: const EdgeInsets.all(24), child: _step == 1 ? Column(children: [const Text('Masukkan email admin, kode reset akan dikirim ke email tersebut.'), const SizedBox(height: 16), TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email Admin', border: OutlineInputBorder())), const SizedBox(height: 16), SizedBox(width: double.infinity, height: 48, child: ElevatedButton(onPressed: _sendCode, child: const Text('Kirim Kode')))]) : Column(children: [Text('Kode dikirim ke ${_email.text}'), const SizedBox(height: 16), TextField(controller: _code, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Kode 6 Digit', border: OutlineInputBorder())), const SizedBox(height: 16), TextField(controller: _newPass, obscureText: true, decoration: const InputDecoration(labelText: 'Password Baru', border: OutlineInputBorder())), const SizedBox(height: 16), SizedBox(width: double.infinity, height: 48, child: ElevatedButton(onPressed: _verify, child: const Text('Buat Password Baru')))])),
-    );
+    return Scaffold(appBar: AppBar(title: const Text('Lupa Password')), body: Padding(padding: const EdgeInsets.all(24), child: _step == 1 ? Column(children: [const Text('Masukkan email admin, kode reset akan dikirim ke email tersebut.'), const SizedBox(height: 16), TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email Admin', border: OutlineInputBorder())), const SizedBox(height: 16), SizedBox(width: double.infinity, height: 48, child: ElevatedButton(onPressed: _sendCode, child: const Text('Kirim Kode')))]) : Column(children: [Text('Kode dikirim ke ${_email.text}'), const SizedBox(height: 16), TextField(controller: _code, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Kode 6 Digit', border: OutlineInputBorder())), const SizedBox(height: 16), TextField(controller: _newPass, obscureText: true, decoration: const InputDecoration(labelText: 'Password Baru', border: OutlineInputBorder())), const SizedBox(height: 16), SizedBox(width: double.infinity, height: 48, child: ElevatedButton(onPressed: _verify, child: const Text('Buat Password Baru')))])));
   }
 }
 
-// ================= ADMIN DASHBOARD =================
+// ================= ADMIN DASHBOARD - UPLOAD 2 MENIT =================
 class AdminDashboardPage extends StatefulWidget {
   final List<VideoModel> videos; final VoidCallback onChanged;
   const AdminDashboardPage({super.key, required this.videos, required this.onChanged});
@@ -258,29 +256,76 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   void _showForm({VideoModel? edit}) {
     final title = TextEditingController(text: edit?.title ?? '');
     final cat = TextEditingController(text: edit?.category ?? 'DI HINA MANTAN DI BALAS TAKDIR');
-    final ep = TextEditingController(text: edit?.episode ?? 'Ep 1');
-    final thumb = TextEditingController(text: edit?.thumbnail ?? '');
-    final url = TextEditingController(text: edit?.videoUrl ?? '');
-    showDialog(context: context, builder: (_) => AlertDialog(
-      title: Text(edit == null ? 'Tambah Video' : 'Edit Video'),
-      content: SingleChildScrollView(child: Column(children: [
-        TextField(controller: title, decoration: const InputDecoration(labelText: 'Judul')),
+    final ep = TextEditingController(text: edit?.episode ?? 'Ep ${widget.videos.length + 1}');
+    String thumbPath = edit?.thumbnail ?? '';
+    String videoPath = edit?.videoUrl ?? '';
+    int durationSec = edit?.durationSec ?? 0;
+    bool picking = false;
+
+    showDialog(context: context, barrierDismissible: false, builder: (ctx) => StatefulBuilder(builder: (ctx, setD) => AlertDialog(
+      title: Text(edit == null ? 'Upload Klip Baru (Max 2 Menit)' : 'Edit Video'),
+      content: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('1. Judul', style: TextStyle(fontWeight: FontWeight.bold)),
+        TextField(controller: title, decoration: const InputDecoration(hintText: 'Cth: Di Hina Mantan Di Balas Takdir')),
         const SizedBox(height: 12),
-        TextField(controller: cat, decoration: const InputDecoration(labelText: 'Drama / Kategori')),
+        const Text('2. Drama / Kategori', style: TextStyle(fontWeight: FontWeight.bold)),
+        TextField(controller: cat, decoration: const InputDecoration(hintText: 'Cth: Drama 1 / AMIRA')),
         const SizedBox(height: 12),
-        TextField(controller: ep, decoration: const InputDecoration(labelText: 'Episode - cth: Ep 5')),
+        const Text('3. Episode', style: TextStyle(fontWeight: FontWeight.bold)),
+        TextField(controller: ep, decoration: const InputDecoration(hintText: 'Cth: Ep 5')),
         const SizedBox(height: 12),
-        TextField(controller: thumb, decoration: const InputDecoration(labelText: 'Link Thumbnail')),
+        const Text('4. Video Klip - Max 2:00 Menit, Tanpa Batas Jumlah', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Container(width: double.infinity, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(videoPath.isEmpty ? 'Belum ada video dipilih' : videoPath.split('/').last),
+          if (durationSec > 0) Text('Durasi: ${durationSec ~/ 60}:${(durationSec % 60).toString().padLeft(2, '0')} / 02:00', style: TextStyle(color: durationSec <= 120 ? Colors.greenAccent : Colors.redAccent)),
+          const SizedBox(height: 8),
+          ElevatedButton.icon(onPressed: picking ? null : () async {
+            setD(() => picking = true);
+            final res = await FilePicker.platform.pickFiles(type: FileType.video);
+            if (res != null && res.files.single.path != null) {
+              final path = res.files.single.path!;
+              final vc = VideoPlayerController.file(File(path));
+              await vc.initialize();
+              final dur = vc.value.duration.inSeconds;
+              await vc.dispose();
+              if (dur > 120) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Video ${dur ~/ 60}:${(dur % 60).toString().padLeft(2, '0')} kepanjangan! Max 2:00. Potong dulu jadi 2 menit.')));
+              } else {
+                setD(() { videoPath = path; durationSec = dur; });
+              }
+            }
+            setD(() => picking = false);
+          }, icon: const Icon(Icons.videocam), label: Text(picking ? 'Cek Durasi...' : 'Pilih Video Dari Galeri')),
+        ])),
         const SizedBox(height: 12),
-        TextField(controller: url, decoration: const InputDecoration(labelText: 'Link Video (mp4 / m3u8)')),
+        const Text('5. Thumbnail Video', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Container(width: double.infinity, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(12)), child: Column(children: [
+          if (thumbPath.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(10), child: thumbPath.startsWith('http') ? Image.network(thumbPath, height: 120, fit: BoxFit.cover) : Image.file(File(thumbPath), height: 120, fit: BoxFit.cover)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: ElevatedButton.icon(onPressed: () async { final x = await ImagePicker().pickImage(source: ImageSource.gallery); if (x != null) setD(() => thumbPath = x.path); }, icon: const Icon(Icons.photo), label: const Text('Ganti Thumbnail'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(onPressed: () => setD(() => thumbPath = 'https://picsum.photos/400/225'), child: const Text('Acak'))),
+          ]),
+        ])),
       ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')), ElevatedButton(onPressed: () async {
-        if (title.text.isEmpty || url.text.isEmpty) return;
-        final list = List<VideoModel>.from(widget.videos);
-        if (edit == null) { list.add(VideoModel(id: DateTime.now().millisecondsSinceEpoch.toString(), title: title.text, thumbnail: thumb.text.isEmpty ? 'https://picsum.photos/400/225' : thumb.text, videoUrl: url.text, category: cat.text, episode: ep.text)); } else { final idx = list.indexWhere((e) => e.id == edit.id); list[idx] = VideoModel(id: edit.id, title: title.text, thumbnail: thumb.text, videoUrl: url.text, category: cat.text, episode: ep.text); }
-        await _save(list); if (!mounted) return; Navigator.pop(context);
-      }, child: const Text('Simpan'))],
-    ));
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel', style: TextStyle(color: Colors.grey))),
+        ElevatedButton(onPressed: () async {
+          if (title.text.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Judul wajib diisi'))); return; }
+          if (videoPath.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih video dulu'))); return; }
+          if (durationSec > 120) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Video max 2 menit!'))); return; }
+          final list = List<VideoModel>.from(widget.videos);
+          if (edit == null) { list.add(VideoModel(id: DateTime.now().millisecondsSinceEpoch.toString(), title: title.text, thumbnail: thumbPath.isEmpty ? 'https://picsum.photos/400/225' : thumbPath, videoUrl: videoPath, category: cat.text, episode: ep.text, durationSec: durationSec)); } else { final idx = list.indexWhere((e) => e.id == edit.id); list[idx] = VideoModel(id: edit.id, title: title.text, thumbnail: thumbPath, videoUrl: videoPath, category: cat.text, episode: ep.text, durationSec: durationSec); }
+          await _save(list);
+          if (!mounted) return;
+          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Video berhasil disimpan')));
+        }, child: const Text('Simpan')),
+      ],
+    )));
   }
 
   @override
@@ -289,18 +334,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       backgroundColor: Colors.black,
       body: SafeArea(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Row(children: [const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('AZKAFAR.TV', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), Text('Login sebagai officialabary@gmail.com', style: TextStyle(color: Colors.white70, fontSize: 13))])), ElevatedButton(onPressed: _logout, style: ElevatedButton.styleFrom(backgroundColor: Colors.red, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))), child: const Text('Logout', style: TextStyle(color: Colors.white)))])),
-        Padding(padding: const EdgeInsets.all(16), child: Text('Daftar Video (${widget.videos.length})', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold))),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [Expanded(child: ElevatedButton(onPressed: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const ViewerHomePage()), (_) => false), style: ElevatedButton.styleFrom(backgroundColor: Colors.red, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))), child: const Text('← Lihat Web Utama', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)))), const SizedBox(width: 10), Expanded(child: ElevatedButton(onPressed: () => _showForm(), style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00B4D8), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))), child: const Text('✏️ Edit Halaman Video', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))])),
+        Padding(padding: const EdgeInsets.all(16), child: Text('Daftar Video (${widget.videos.length}) • Tanpa Batas', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [Expanded(child: ElevatedButton(onPressed: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const ViewerHomePage()), (_) => false), style: ElevatedButton.styleFrom(backgroundColor: Colors.red, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))), child: const Text('← Lihat Web Utama', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)))), const SizedBox(width: 10), Expanded(child: ElevatedButton(onPressed: () => _showForm(), style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00B4D8), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))), child: const Text('➕ Upload Klip 2 Menit', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))])),
         const SizedBox(height: 12),
         Expanded(child: ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: widget.videos.length, itemBuilder: (_, i) {
           final v = widget.videos[i];
           return Container(margin: const EdgeInsets.only(bottom: 14), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF1A1A1A), borderRadius: BorderRadius.circular(18)), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(borderRadius: BorderRadius.circular(12), child: Container(width: 110, height: 130, color: const Color(0xFF2A2A2A), child: Image.network(v.thumbnail, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Text('🎬', style: TextStyle(fontSize: 40)))))),
+            ClipRRect(borderRadius: BorderRadius.circular(12), child: Container(width: 110, height: 130, color: const Color(0xFF2A2A2A), child: v.thumbnail.startsWith('http') ? Image.network(v.thumbnail, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Text('🎬', style: TextStyle(fontSize: 40)))) : v.thumbnail.startsWith('/') ? Image.file(File(v.thumbnail), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Text('🎬', style: TextStyle(fontSize: 40)))) : const Center(child: Text('🎬', style: TextStyle(fontSize: 40))))),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(v.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold), maxLines: 3),
               const SizedBox(height: 4),
-              Text('${v.category} • ${v.episode}', style: const TextStyle(color: Colors.white70)),
+              Text('${v.category} • ${v.episode} • ${v.durationText}', style: const TextStyle(color: Colors.white70)),
               const SizedBox(height: 12),
               Row(children: [Expanded(child: ElevatedButton(onPressed: () => _showForm(edit: v), style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), child: const Text('✏️ Edit', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)))), const SizedBox(width: 8), Expanded(child: ElevatedButton(onPressed: () async { final list = List<VideoModel>.from(widget.videos)..removeAt(i); await _save(list); }, style: ElevatedButton.styleFrom(backgroundColor: Colors.red, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), child: const Text('🗑️ Hapus', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))]),
             ])),
@@ -326,7 +371,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   @override
   void initState() {
     super.initState();
-    _vc = VideoPlayerController.networkUrl(Uri.parse(widget.video.videoUrl))..initialize().then((_) { setState(() { _chewie = ChewieController(videoPlayerController: _vc, autoPlay: true); }); });
+    _vc = widget.video.videoUrl.startsWith('http') ? VideoPlayerController.networkUrl(Uri.parse(widget.video.videoUrl)) : VideoPlayerController.file(File(widget.video.videoUrl));
+    _vc.initialize().then((_) { setState(() { _chewie = ChewieController(videoPlayerController: _vc, autoPlay: true); }); });
   }
 
   @override
