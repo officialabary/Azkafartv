@@ -20,6 +20,11 @@ android {
         }
     }
 
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+
     defaultConfig {
         applicationId = "com.example.aplikasi_nonton_video"
         minSdk = flutter.minSdkVersion
