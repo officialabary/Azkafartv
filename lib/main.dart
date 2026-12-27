@@ -81,7 +81,6 @@ class _ViewerHomePageState extends State<ViewerHomePage> {
 
   bool _isLocked(VideoModel v) => v.epNum != 1 && !unlocked.contains('${v.epNum}');
 
-  // SATU-SATUNYA JALAN PINDAH EPISODE - SEMUA LEWAT SINI, SEMUA WAJIB IKLAN
   void _tryGoToIndex(int index) {
     if (index < 0 || index >= videos.length) return;
     final v = videos[index];
@@ -120,14 +119,11 @@ class _ViewerHomePageState extends State<ViewerHomePage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('✅ Ep ${v.epNum} kebuka! Auto lanjut nonton 🔥 (${unlocked.length}/100 kebuka)')));
   }
 
-  // DIPANGGIL PAS VIDEO ABIS - TUTUP PLAYER DULU, BARU PAKSA IKLAN
   void _onVideoFinished() async {
-    // Tutup halaman player dulu biar penonton balik ke feed
     if (Navigator.canPop(context)) Navigator.pop(context);
     await Future.delayed(const Duration(milliseconds: 400));
     if (!mounted) return;
     if (current < videos.length - 1) {
-      // WAJIB IKLAN - GA BISA LANGSUNG PINDAH
       _tryGoToIndex(current + 1);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🎉 Udah tamat 100 episode!')));
@@ -178,7 +174,6 @@ class _ViewerHomePageState extends State<ViewerHomePage> {
           onVerticalDragEnd: (d) {
             if (d.primaryVelocity! < 0 && current < videos.length - 1) _tryGoToIndex(current + 1);
             if (d.primaryVelocity! > 0 && current > 0) {
-              // Mundur ke episode sebelumnya yang udah kebuka juga tetep cek kunci
               _tryGoToIndex(current - 1);
             }
           },
@@ -191,7 +186,7 @@ class _ViewerHomePageState extends State<ViewerHomePage> {
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
             child: ClipRRect(borderRadius: BorderRadius.circular(20), child: Stack(children: [
               Positioned.fill(child: _thumb(v)),
-              if (isLocked) Container(color: Colors.black60, child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock, size: 60, color: Colors.white), const SizedBox(height: 8), Text('Ep ${v.epNum} / 100 Terkunci', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), const SizedBox(height: 4), Text('Wajib nonton iklan dulu • Udah kebuka: ${unlocked.length}/100', style: const TextStyle(color: Colors.white70)), const SizedBox(height: 12), ElevatedButton.icon(onPressed: () => _tryGoToIndex(current), icon: const Icon(Icons.play_arrow), label: const Text('Tonton Iklan Buat Buka Kunci'), style: ElevatedButton.styleFrom(backgroundColor: Colors.green))]))),
+              if (isLocked) Container(color: Colors.black54, child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock, size: 60, color: Colors.white), const SizedBox(height: 8), Text('Ep ${v.epNum} / 100 Terkunci', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), const SizedBox(height: 4), Text('Wajib nonton iklan dulu • Udah kebuka: ${unlocked.length}/100', style: const TextStyle(color: Colors.white70)), const SizedBox(height: 12), ElevatedButton.icon(onPressed: () => _tryGoToIndex(current), icon: const Icon(Icons.play_arrow), label: const Text('Tonton Iklan Buat Buka Kunci'), style: ElevatedButton.styleFrom(backgroundColor: Colors.green))]))),
               if (!isLocked) const Center(child: CircleAvatar(radius: 42, backgroundColor: Colors.white70, child: Icon(Icons.play_arrow, size: 50, color: Colors.black))),
               Positioned(right: 10, bottom: 110, child: Column(children: [
                 GestureDetector(onTap: () => setState(() { followed.contains(v.id) ? followed.remove(v.id) : followed.add(v.id); }), child: Column(children: [const CircleAvatar(radius: 26, backgroundColor: Colors.grey), Container(margin: const EdgeInsets.only(top: 2), decoration: BoxDecoration(color: followed.contains(v.id) ? Colors.green : Colors.red, shape: BoxShape.circle), child: Icon(followed.contains(v.id) ? Icons.check : Icons.add, size: 16)), const Text('Follow', style: TextStyle(fontSize: 11))])),
